@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Routine X - AI Conversational Matrix</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>body { font-family: 'Inter', sans-serif; }</style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between">
+
+    <header class="border-b border-slate-800 bg-slate-900/50 backdrop-blur px-6 py-4 flex justify-between items-center">
+        <h1 class="text-xl font-bold tracking-wider text-indigo-400">ROUTINE <span class="text-white">X</span> <span class="text-xs bg-indigo-500/20 text-indigo-300 px-2 py-0.5 rounded ml-2">LLM CHAT ENGINE V4</span></h1>
+        <div id="status-badge" class="bg-slate-800 px-3 py-1 rounded-full text-xs font-semibold text-slate-400 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-500" id="status-dot"></span>
+            <span id="status-text">Chat Matrix Online</span>
+        </div>
+    </header>
+
+    <main class="max-w-6xl w-full mx-auto p-4 md:p-8 grid grid-cols-1 md:grid-cols-3 gap-8 items-start flex-grow">
+        
+        <div class="space-y-6 md:col-span-1">
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
+                <h2 class="text-lg font-semibold mb-4 text-indigo-300">Identity Control</h2>
+                <label class="block text-xs font-medium uppercase tracking-wider text-slate-400 mb-2">User Designation</label>
+                <input type="text" id="username" value="Developer" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-slate-100 focus:outline-none focus:border-indigo-500">
+            </div>
+
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl max-h-[420px] overflow-y-auto">
+                <h2 class="text-lg font-semibold mb-4 text-indigo-300">Timetable Scheduler</h2>
+                <div id="timetable-inputs" class="space-y-4"></div>
+                <button onclick="saveScheduleToBackend()" class="w-full mt-6 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-3 px-4 rounded-xl shadow-lg transition-all cursor-pointer">
+                    Sync Changes to Database
+                </button>
+            </div>
+        </div>
+
+        <div class="md:col-span-2 h-full flex flex-col gap-6">
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-xl flex flex-col items-center justify-center text-center gap-4 relative overflow-hidden">
+                <button id="mic-btn" onclick="toggleListeningEngine()" class="w-20 h-20 bg-indigo-600 hover:bg-indigo-500 rounded-full flex items-center justify-center shadow-2xl shadow-indigo-600/40 cursor-pointer transition-all active:scale-95 group">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-8 h-8 text-white group-hover:scale-110 transition-transform">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z" />
+                    </svg>
+                </button>
+                <div>
+                    <h3 class="text-md font-semibold">Tap Node to Conversate</h3>
+                    <p class="text-xs text-slate-400 mt-1">Ask questions, chat, or command: "Open up YouTube browser framework"</p>
+                </div>
+                <div class="flex items-center gap-3 bg-slate-950 border border-slate-800/80 px-4 py-2 rounded-xl">
+                    <input type="checkbox" id="continuous-switch" onchange="toggleContinuousStreaming()" class="w-4 h-4 text-indigo-600 bg-slate-900 border-slate-700 rounded">
+                    <label for="continuous-switch" class="text-xs font-medium text-slate-300 cursor-pointer">Continuous Dialogue Loop</label>
+                </div>
+            </div>
+
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl flex-grow flex flex-col overflow-hidden shadow-xl min-h-[250px]">
+                <div class="bg-slate-950/60 border-b border-slate-800 px-6 py-3 flex justify-between items-center">
+                    <span class="text-xs uppercase tracking-wider font-semibold text-slate-400">System Activity Engine Log</span>
+                    <button onclick="clearLogs()" class="text-xs text-slate-500 hover:text-indigo-400 transition-colors">Wipe Monitor</button>
+                </div>
+                <div id="console-logs" class="p-6 overflow-y-auto space-y-2 flex-grow text-xs font-mono flex flex-col justify-end">
+                    <div class="text-emerald-400">[System Canvas] Large Language Model Cognitive Layer Initialized. Ready for chat.</div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const presetTasks = ["Wake up", "Breakfast", "College", "Lunch", "Study", "Gym", "Dinner", "Sleep"];
+        let isListening = false;
+        let continuousMode = false;
+
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition = null;
+        
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.continuous = false; 
+            recognition.lang = 'en-US';
+
+            recognition.onstart = () => { updateStatusDisplay("Listening Input Active...", "bg-red-500"); isListening = true; };
+            recognition.onend = () => { isListening = false; if (continuousMode) { recognition.start(); } else { updateStatusDisplay("System Online", "bg-emerald-500"); } };
+            
+            recognition.onresult = (event) => {
+                const capturedText = event.results[0][0].transcript.trim();
+                printLogMessage("You", capturedText, "text-indigo-300 font-semibold");
+                transmitCommandToFlask(capturedText);
+            };
+        }
+
+        window.onload = function() {
+            const container = document.getElementById('timetable-inputs');
+            presetTasks.forEach((task, index) => {
+                const taskDiv = document.createElement('div');
+                taskDiv.className = "flex items-center justify-between gap-4 bg-slate-950 p-3 rounded-xl border border-slate-800/60";
+                taskDiv.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <input type="checkbox" id="check-${index}" checked class="w-4 h-4 text-indigo-600 bg-slate-900 border-slate-700 rounded">
+                        <label class="text-xs font-medium text-slate-200">${task}</label>
+                    </div>
+                    <input type="time" id="time-${index}" value="${getClockDefaults(task)}" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-indigo-300 focus:outline-none">
+                `;
+                container.appendChild(taskDiv);
+            });
+            textToSpeechEngine("Conversational assistant node active.");
+        };
+
+        async function transmitCommandToFlask(textString) {
+            updateStatusDisplay("AI Processing Parameters...", "bg-amber-500");
+            const currentUserName = document.getElementById('username').value || "Developer";
+
+            try {
+                const response = await fetch('/api/command', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ command: textString, username: currentUserName })
+                });
+
+                const parsedData = await response.json();
+                
+                if (parsedData.narration) {
+                    textToSpeechEngine(parsedData.narration);
+                }
+
+                executeSystemAction(parsedData.action, parsedData.data);
+
+            } catch (error) {
+                printLogMessage("Matrix Error", "API interface timeout or parse token execution mismatch.", "text-red-500");
+            }
+        }
+
+        function executeSystemAction(action, metadata) {
+            if (action === "open_website" && metadata.url) {
+                window.open(metadata.url, "_blank");
+            } 
+            else if (action === "play_music" && metadata.query) {
+                window.open(`https://www.youtube.com/results?search_query=${encodeURIComponent(metadata.query)}`, "_blank");
+            }
+        }
+
+        async function saveScheduleToBackend() {
+            let compiledTimetable = [];
+            presetTasks.forEach((task, index) => {
+                if (document.getElementById(`check-${index}`).checked) {
+                    compiledTimetable.push({ time: document.getElementById(`time-${index}`).value, task: task });
+                }
+            });
+
+            try {
+                const response = await fetch('/api/save_schedule', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ timetable: compiledTimetable })
+                });
+                const responseBody = await response.json();
+                printLogMessage("Database Layer", responseBody.message, "text-yellow-400 font-semibold");
+                textToSpeechEngine("Schedule synchronization locked down to database repository.");
+            } catch (err) {
+                printLogMessage("DB Syncer Error", "Could not patch transactional array to Flask API.", "text-red-500");
+            }
+        }
+
+        function textToSpeechEngine(textToSpeak) {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const textPayload = new SpeechSynthesisUtterance(textToSpeak);
+                textPayload.onstart = () => updateStatusDisplay("Audio Layer Speaking...", "bg-indigo-500");
+                textPayload.onend = () => { if(!isListening) updateStatusDisplay("System Online", "bg-emerald-500"); };
+                window.speechSynthesis.speak(textPayload);
+                printLogMessage("Routine X", textToSpeak, "text-emerald-400");
+            }
+        }
+
+        function toggleListeningEngine() { if (isListening) { continuousMode = false; document.getElementById('continuous-switch').checked = false; recognition.stop(); } else { recognition.start(); } }
+        function toggleContinuousStreaming() { continuousMode = document.getElementById('continuous-switch').checked; if (continuousMode && !isListening) recognition.start(); }
+        function getClockDefaults(task) {
+            const defaultTimes = { "Wake up": "07:00", "Breakfast": "08:00", "College": "09:00", "Lunch": "13:00", "Study": "16:00", "Gym": "18:00", "Dinner": "20:00", "Sleep": "23:00" };
+            return defaultTimes[task] || "12:00";
+        }
+        function printLogMessage(sender, messageBody, styleClass = "text-slate-300") {
+            const consoleBox = document.getElementById('console-logs');
+            const logElement = document.createElement('div');
+            logElement.className = `py-1 border-b border-slate-900/40 ${styleClass}`;
+            logElement.innerHTML = `<span>[${new Date().toLocaleTimeString()}] <strong>${sender}:</strong> ${messageBody}</span>`;
+            consoleBox.appendChild(logElement);
+            consoleBox.scrollTop = consoleBox.scrollHeight;
+        }
+        function updateStatusDisplay(statusText, dotColorClass) { document.getElementById('status-text').innerText = statusText; document.getElementById('status-dot').className = `w-2 h-2 rounded-full animate-pulse ${dotColorClass}`; }
+        function clearLogs() { document.getElementById('console-logs').innerHTML = ''; }
+    </script>
+</body>
+</html>
